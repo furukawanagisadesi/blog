@@ -2,6 +2,7 @@
 title: 'Rime 用户词简拼输入教程'
 description: '上屏过的用户词打简拼出不来，用 librime-lua 读取用户词典真实编码补上首字母匹配。'
 pubDate: '2026-11-24'
+updatedDate: '2026-12-03'
 tags: ['Rime']
 ---
 
@@ -72,7 +73,7 @@ end
 - 同一个词可能有多条编码（不同读音），按 `commit_count` 留次数高的；
 - 最终按 `commit_count` 降序排序，次数相同按文本排序，保证输出稳定。
 
-条目里预存音节表、首字母串和总长度，匹配时先用长度和首字母快速过滤。
+条目里预存音节表、首字母串、总长度、全拼串和末音节。排完序再按首字母把条目分进 `env.buckets`：输入的首字母决定该扫哪一桶，按键时只扫这一桶，不再遍历全表。桶内顺序沿用全表的排序结果，候选先后不变。
 
 ### 4.3 前缀匹配
 
@@ -87,12 +88,25 @@ end
 
 实现用 DFS：从第一个音节开始，依次尝试 1 到该音节全长的前缀，递归到下一个音节；能恰好用完整个输入就算命中，同时记录每个音节消耗了几个字符。
 
+比较是逐字节做的：先求出本音节能匹配的最长前缀长度，再按长度从短到长回溯，DFS 的每一层就不必再 `sub` 出临时字符串。
+
 命中后再检查一遍：如果所有音节的消耗长度都等于原音节长度，说明这是全拼，直接放弃，交给原生翻译器。
 
-### 4.4 产出候选
+### 4.4 按键路径上的剪枝
+
+每敲一个键都要过一遍 `M.func`，所以除了分桶，进入 DFS 之前还有几条常数级判断，任何一条不满足就直接跳过：
+
+- 输入长度不小于音节数，也不超过全拼总长度；
+- 输入长度正好等于音节数时，每个音节只能取 1 个字符，等价于「输入等于首字母串」，直接比字符串；
+- 输入与全拼串完全相同的一律跳过，那是原生 `script_translator` 的活；
+- 输入的末字符必须出现在末音节里，因为最后一段只能是末音节的前缀。
+
+单字符输入也直接返回：索引里最短的词也有 2 个音节，不可能命中。
+
+### 4.5 产出候选
 
 ```lua
-local cand = Phrase(env.mem, "user_phrase", seg.start, seg._end, entry):toCandidate()
+local cand = Phrase(env.mem, "user_phrase", seg.start, seg._end, item.entry):toCandidate()
 cand.quality = env.quality
 yield(cand)
 ```
@@ -103,13 +117,13 @@ yield(cand)
 - 上屏后 `commit_count` 正常累加；
 - 按次数置顶的 `user_phrase_order` 也认它。
 
-### 4.5 索引何时重建
+### 4.6 索引何时重建
 
 首次输入时构建索引。之后监听 `commit_notifier` 和 `delete_notifier`（group 1），上屏或删词后标脏，下一次按键重建。
 
 这样新词上屏一次就能立刻用简拼，不需要重新部署。用 group 1 是为了排在主方案 `Memory::OnCommit` 之后，避免在事务提交途中重建。
 
-### 4.6 完整代码
+### 4.7 完整代码
 
 `lua/user_shortcut.lua` 全文如下，上面几节都是从中摘出的片段：
 
@@ -150,12 +164,21 @@ local function split_code(code)
     return syls
 end
 
+-- utf8.len 只在模块加载时取一次：原先每条词都要新建闭包 + pcall，
+-- 用户词上千条时重建索引的开销主要浪费在这里。
+local utf8_len_fn
+pcall(function()
+    if utf8 and utf8.len then
+        utf8_len_fn = utf8.len
+    end
+end)
+
 local function utf8len(s)
-    local ok, n = pcall(function()
-        return utf8.len(s)
-    end)
-    if ok and n then
-        return n
+    if utf8_len_fn then
+        local n = utf8_len_fn(s)
+        if n then
+            return n
+        end
     end
     return #s
 end
@@ -165,6 +188,7 @@ local function build_index(env)
     local mem = env.mem
     local index = {}
     local by_text = {}
+    env.buckets = nil
     if not mem then
         return index
     end
@@ -178,7 +202,7 @@ local function build_index(env)
             local text = entry.text
             local code = entry.custom_code
             if type(text) == "string" and type(code) == "string" then
-                code = code:gsub("^%s+", ""):gsub("%s+$", "")
+                code = code:match("^%s*(.-)%s*$")
                 -- 只接受纯拼音编码，别的语种（英文等）跳过
                 if code:match("^[a-z ]+$") then
                     local syls = split_code(code)
@@ -195,7 +219,11 @@ local function build_index(env)
                             text = text,
                             sylls = syls,
                             initials = table.concat(initials),
+                            first = initials[1],
                             total_len = total_len,
+                            -- 全拼串与末音节：用于按键前的廉价剪枝，见 M.func
+                            code = table.concat(syls),
+                            last_chars = syls[n],
                             count = entry.commit_count or 0,
                             entry = entry,
                         }
@@ -227,10 +255,26 @@ local function build_index(env)
     for i = 1, #index do
         index[i].idx = i
     end
+
+    -- 按首字母分桶：输入首字母唯一决定哪些词可能命中，按键时只扫 1/26。
+    -- 桶内顺序沿用 index，保证候选先后与原先的全表遍历完全一致。
+    local buckets = {}
+    for i = 1, #index do
+        local item = index[i]
+        local bucket = buckets[item.first]
+        if bucket then
+            bucket[#bucket + 1] = item
+        else
+            buckets[item.first] = { item }
+        end
+    end
+    env.buckets = buckets
+
     return index
 end
 
 -- 输入能否拆成「每个音节的某个前缀」；成功时返回每个音节消耗的字符数
+-- 用 byte 逐字节比较，避免 DFS 每一层都 sub 出临时字符串（按键路径上零分配）
 local function match_pieces(sylls, input)
     local n = #sylls
     local m = #input
@@ -242,23 +286,26 @@ local function match_pieces(sylls, input)
 
     local function dfs(i, pos)
         if i > n then
-            return pos > m
+            return pos == m
         end
         local remaining = m - pos
         if remaining < (n - i + 1) then
             return false
         end
         local syl = sylls[i]
-        local maxlen = #syl
-        if maxlen > remaining then
-            maxlen = remaining
+        local limit = #syl
+        if limit > remaining then
+            limit = remaining
+        end
+        -- 先求本音节能匹配的最长前缀长度，再按长度从短到长回溯
+        local maxlen = 0
+        while maxlen < limit and input:byte(pos + maxlen + 1) == syl:byte(maxlen + 1) do
+            maxlen = maxlen + 1
         end
         for len = 1, maxlen do
-            if input:sub(pos + 1, pos + len) == syl:sub(1, len) then
-                pieces[i] = len
-                if dfs(i + 1, pos + len) then
-                    return true
-                end
+            pieces[i] = len
+            if dfs(i + 1, pos + len) then
+                return true
             end
         end
         pieces[i] = nil
@@ -269,6 +316,11 @@ local function match_pieces(sylls, input)
         return pieces
     end
     return nil
+end
+
+-- 提到模块层，避免每次按键都新建闭包（pcall 语义与原先的匿名函数一致）
+local function seg_has_tag(seg, tag)
+    return seg:has_tag(tag)
 end
 
 local function refresh_if_needed(env)
@@ -314,26 +366,40 @@ function M.func(input, seg, env)
     if type(input) ~= "string" or not input:match("^[a-z]+$") then
         return
     end
-    local ok_tag, has_tag = pcall(function()
-        return seg:has_tag("abc")
-    end)
+    local ok_tag, has_tag = pcall(seg_has_tag, seg, "abc")
     if ok_tag and not has_tag then
+        return
+    end
+    -- 索引里最短的词也有 2 个音节，单字符输入不可能命中
+    if #input < 2 then
         return
     end
 
     refresh_if_needed(env)
-    local index = env.index
-    if not index or #index == 0 then
+    if not env.index or #env.index == 0 then
+        return
+    end
+
+    local bucket = env.buckets and env.buckets[input:sub(1, 1)]
+    if not bucket then
         return
     end
 
     local m = #input
-    local first = input:sub(1, 1)
+    local last = input:sub(-1)
     local yielded = 0
 
-    for _, item in ipairs(index) do
+    for _, item in ipairs(bucket) do
         local n = #item.sylls
-        if m >= n and m <= item.total_len and item.initials:sub(1, 1) == first then
+        -- 逐层剪枝，全部是常数级字符串比较，避免无谓进入 DFS：
+        --   1) 音节数 n 必须 <= 输入长度，且输入不超全拼长度
+        --   2) m == n 时每个音节只能取 1 个字符 ⇒ 等价于输入 == 首字母串
+        --   3) 输入正好等于全拼（全拼由原生 translator 负责，且不可能有缩写）
+        --   4) 末音节的最后一个字符必是输入末字符（末段是末音节的前缀）
+        if m >= n and m <= item.total_len
+            and (m > n or item.initials == input)
+            and item.code ~= input
+            and item.last_chars:find(last, 1, true) then
             local pieces = match_pieces(item.sylls, input)
             if pieces then
                 -- 至少有一个音节是缩写；全是完整拼写就交给原生 translator
@@ -367,6 +433,7 @@ function M.fini(env)
     end
     env.conns = nil
     env.index = nil
+    env.buckets = nil
     if env.mem then
         pcall(function()
             env.mem:disconnect()
@@ -386,8 +453,13 @@ return M
 
 ```text
 Windows  %APPDATA%\Rime\lua\user_shortcut.lua
-Linux    ~/.config/ibus/rime/lua/user_shortcut.lua
+Linux    ~/.config/ibus/rime/lua/user_shortcut.lua         (iBus)
+Linux    ~/.local/share/fcitx5/rime/lua/user_shortcut.lua  (Fcitx5)
 ```
+
+**注意**：`lua/` 是合并目录，不要先清空再放。雾凇自带的二十多个 lua 插件都在里面，删掉方案直接起不来。
+
+Linux 上还得先装 `librime-lua`。缺它的时候，这个插件会被当成「创建失败」静默跳过，界面上看不出任何异常，检查方法见 §6 末尾。
 
 ### 5.2 挂载到方案
 

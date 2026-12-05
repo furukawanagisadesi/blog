@@ -76,7 +76,7 @@ tags: ['VMware', 'Network']
 2. 正文用相对路径引用，从 `src/content/blog/YYYY/MM/` 出发需 **4 层 `../`**：
    `![B 虚拟机代理配置](../../../../assets/vm-b-proxy-config.png)`
    在子目录（如 `Docker/`）里需 5 层，`npm run build` 通过即正确。
-3. 敏感信息一律占位符：服务器地址 `your_ip`、账号 `your_username`、密码 `your_password`。
+3. 敏感信息一律占位符：服务器地址 `your_ip`、账号 `your_username`、密码 `your_password`、域名 `your_domain`、仓库名 `your_repo`。**公开的个人域名、公开仓库地址同样按占位符处理**，正文里不出现真实值。
 
 ## 7. 标签受控词表
 
@@ -85,6 +85,7 @@ tags: ['VMware', 'Network']
 | 标签 | 含义 | 收录标准 |
 | --- | --- | --- |
 | `Browser` | 浏览器相关 | 浏览器行为、扩展、缓存问题 |
+| `Cloudflare` | 边缘网络服务 | Cloudflare 的 DNS、代理、规则、缓存、Workers |
 | `Docker` | 容器部署 | 用 docker / compose 部署服务 |
 | `ImmortalWrt` | 软路由固件 | ImmortalWrt / OpenWrt 相关 |
 | `Linux` | Linux 系统 | Debian、Fedora 等发行版通用操作 |

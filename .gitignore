@@ -29,3 +29,6 @@ pnpm-debug.log*
 # Syncthing version history & local Claude symlink (do not commit)
 .stversions/
 CLAUDE.md
+
+# Syncthing conflict copies
+*.sync-conflict-*

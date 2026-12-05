@@ -1,3 +1,22 @@
-node_modules
-.astro
-dist
+// Syncthing 忽略清单（A / B / C 三台各自一份，本文件不会被同步）
+// 语法：// 开头为注释；(?d) 表示删除父目录时允许顺带删除这些被忽略的文件
+
+// ── 依赖与构建产物：可重新生成，跨平台二进制不通用 ──
+(?d)node_modules
+(?d).astro
+(?d)dist
+
+// ── Syncthing 自身目录 ──
+.stversions
+.stfolder
+
+// ── 冲突副本，避免互相传播 ──
+(?d)**.sync-conflict-*
+
+// ── 系统与编辑器垃圾文件 ──
+(?d).DS_Store
+(?d)Thumbs.db
+(?d)desktop.ini
+(?d)*~
+(?d)*.swp
+(?d)*.log

@@ -2,7 +2,7 @@
 title: 'Rime 输入法词汇不跟手解决方案'
 description: 'Rime 选词后用户词不立即生效、需按 Esc 才出现的原因与 lua 补丁解决方案。'
 pubDate: '2026-11-06'
-updatedDate: '2026-12-03'
+updatedDate: '2026-12-05'
 tags: ['Rime']
 ---
 
@@ -48,7 +48,7 @@ Rime 把用户词写进一个事务里，默认要等到：
    - 但它的 `OnCommit` 一样会先执行 `StartSession()`，把当前事务提交掉——主方案刚写入的词条就在这一次提交里落盘；
 5. 两个 `Memory` 的回调都挂在 `commit_notifier` 上，我们那个比主方案晚构造，回调也就排在后面，顺序正好够用。代码里 group 1 的 `finish_session()` 属于冗余保险：它确实也能提交，但提交在第 4 步已经完成了。
 
-由此有个推论：只要有别的插件也建了一个 `Memory`，这个「立即提交」就已经生效。比如[用户词简拼教程](https://furukawanagisadesi.github.io/blog/2026/11/rime-user-shortcut-guide/)里的 `user_shortcut.lua` 就会建一个，两个补丁同时挂着时 `commit_userdb` 是重复保险；只有不启用简拼时，才必须靠它。
+由此有个推论：只要有别的插件也建了一个 `Memory`，这个「立即提交」就已经生效。比如[用户词简拼教程](/2026/11/rime-user-shortcut-guide/)里的 `user_shortcut.lua` 就会建一个，两个补丁同时挂着时 `commit_userdb` 是重复保险；只有不启用简拼时，才必须靠它。
 
 最终效果：选完词后，下一次输入无需按 Esc 就能看到 `*`。至于是否**排到前面**，取决于排序策略——本配置包用 `user_phrase_order` 按累计次数排序（默认 `min_count: 2`，选满 2 次才置顶）。
 
@@ -203,4 +203,4 @@ Linux 对应先 `pkill -x ibus-engine-rime` 再 `ibus engine rime`。
 
 本配置包用单独的 `user_shortcut.lua` 插件补上这块：直接遍历用户词典、读上屏时记下的 `custom_code`，在 Lua 层做首字母匹配。它和本文的 `commit_userdb.lua` 互不依赖，可以同时启用；同时启用时，按 §3 的推论，`commit_userdb` 只是重复的那层保险。
 
-实现原理、部署与验收见：[Rime 用户词简拼输入教程](https://furukawanagisadesi.github.io/blog/2026/11/rime-user-shortcut-guide/)。
+实现原理、部署与验收见：[Rime 用户词简拼输入教程](/2026/11/rime-user-shortcut-guide/)。

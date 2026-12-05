@@ -110,6 +110,8 @@ git add -A && git commit && git push      # push 即触发部署
 | C 切换系统后先 `npm ci` | C 的 Windows 与 Linux 共用同一个 `node_modules`，原生二进制不通用 |
 | C 的 Linux 侧 `git config core.filemode false` | NTFS 挂载的 `fmask` 会让所有文件显示成可执行，`git status` 一片 `100755` |
 
+仓库根目录还有一份 `stignore`（无点），内容与 `.stignore` 完全相同，是给 B、C 复制用的模板。**改忽略规则时两份都要改**，否则新机器接入会拿到旧规则。
+
 ### 首次配置与维护
 
 A 侧已经写好 `.stignore`（内容见仓库根目录，已提交）。B 和 C 各自补一份：

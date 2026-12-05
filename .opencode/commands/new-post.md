@@ -24,7 +24,7 @@ $ARGUMENTS
 4. 图片：缺图时在对应位置留 `<!-- TODO 截图：<建议文件名>.png -->`，不要猜路径；项目里已有的截图可复制到 `src/assets/` 并按语义重命名。
 5. 敏感信息用 `your_ip` / `your_username` / `your_password` 占位。
 6. 跑 `npm run fix:md` 和 `npm run fmt:frontmatter`，再跑 `npm run verify`，全过才算完成。
-7. 报告：文件路径、最终标题、tags、剩余 TODO（缺图/待确认信息），并提示在 `http://localhost:4321/blog/` 预览。
+7. 报告：文件路径、最终标题、tags、剩余 TODO（缺图/待确认信息），并提示在 `http://localhost:4321/` 预览。
 
 ## 禁止
 

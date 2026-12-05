@@ -60,7 +60,7 @@ tags: ['Linux', 'VMware']
 npm run dev
 ```
 
-访问 `http://localhost:4321/blog/`。
+访问 `http://localhost:4321/`。
 
 - 页面没更新：浏览器 `Ctrl+Shift+R` 强刷，或重启 dev server。
 - **markdown 图片路径不会让 build 报错**，只会渲染成破图，所以图片必须在这里肉眼确认。
@@ -99,7 +99,7 @@ git push
 
 GitHub Actions 依次执行 **check（`astro check` + 全量 markdownlint）→ build → deploy（GitHub Pages）**，任意一步失败都不会部署。
 
-约 1–2 分钟后访问 `https://furukawanagisadesi.github.io/blog/` 核对新文章、图片、目录。
+约 1–2 分钟后访问 `https://lizhen.dev/` 核对新文章、图片、目录。
 
 ## 9. 修改与删除已发布文章
 

@@ -5,7 +5,7 @@
 
 ## 1. 标签（2026-10-15）
 
-- 平铺多标签，不是分类：一篇可挂多个标签，URL 为 `/blog/tags/` 与 `/blog/tags/<slug>/`。
+- 平铺多标签，不是分类：一篇可挂多个标签，URL 为 `/tags/` 与 `/tags/<slug>/`。
 - 标签用英文、直接作 slug（`RouterOS` → `routeros`）；词表在 `WRITING.md` 第 7 节，新标签必须先登记再使用。
 - `tags` 在 schema 里是可选字符串数组（默认空），缺标签不影响构建。
 - 列表复用 `PostList.astro`，首页与标签页同一套渲染。
@@ -54,3 +54,16 @@
 - 兜底：15 秒未收到 `onCommentLoaded` 显示「加载较慢」；识别 Twikoo 的假空态（「没有评论」+「查看更多」同时出现）显示失败提示并可重试；重试用递增 `attempt` 忽略旧实例的迟到回调。
 - 当前 `src/consts.ts` 的 `COMMENTS_ENABLED = false`，评论 DOM 与脚本都不渲染；资源与兜底逻辑保留，改回 `true` 即恢复。
 - 恢复前提：后端可达（绑域名或迁后端）；Vercel 的 Deployment Protection 必须设为 **Disabled**，否则预检请求被重定向，提交报「评论失败：0」。
+
+## 7. 自定义域名（2026-12-05）
+
+- 域名 `lizhen.dev`，Cloudflare Registrar 注册、5 年期，DNS 也在 Cloudflare（`aaden` / `amber` 两台 NS）。
+- 选 `.dev` 的理由：`lizhen.com` / `.net` 已被占，可选项里 `.dev` 续费最低（约 12 美元/年）；`.me` 每年多 5 美元，`.blog` / `.site` 首年 2 美元但续费 21 / 29 美元，`.io` 续费 51 美元，`.top` / `.xyz` 有垃圾站印象，`.cn` 需 ICP 备案且与 GitHub Pages 托管冲突。
+- `.dev` 是 HSTS 预加载 TLD，全站强制 HTTPS。以后给自建服务挂子域必须用有效证书（Cloudflare 代理或 Let's Encrypt），内网自签证书方案不可用。
+- 博客占**根路径**：`astro.config.mjs` 的 `base` 已删除，`site` 改为 `https://lizhen.dev`，`public/CNAME` 写 `lizhen.dev`。以后要门户页再开其他子域。
+- 站名从 `furukawanagisadesi 的博客` 改为 `李真的博客`（`src/consts.ts`），页脚版权署 `李真`；GitHub 账号与提交作者不变（`github.com/lizhen` 已被他人占用，改名这条路不通）。
+- 旧链接护航（已实测）：`https://furukawanagisadesi.github.io/blog/<path>` 由 GitHub 直接 301 到 `https://lizhen.dev/<path>`（GitHub 会剥掉项目名 `blog`，一跳到位），`https://lizhen.dev/blog/<path>` 再由 Cloudflare Redirect Rule 301 到 `/$1`。旧的 `github.io` 主机不经过 Cloudflare，规则管不到，所以两条路径都要留。
+- 代理与 TLS：apex 的 CNAME 扁平化记录开**橙云**，`www` 也建了记录并开橙云（直接 301 到 apex），SSL/TLS 模式 **Full (strict)**，Edge Certificates 打开 **Always Use HTTPS**（`http://` 在边缘就 301）。
+- **Redirect Rules 只在橙云下生效**：灰云的请求直接打 GitHub，规则等于不存在，而站点是根路径构建、`/blog/…` 没有对应文件，会直接 404。另外 GitHub 签发自定义域名证书时必须先灰云，代理开着签不下来；顺序只能是「灰云加记录 → 绑域名 → 等证书 → Enforce HTTPS → 翻橙云 → 加规则」。
+- 验证记录（2026-12-05）：apex 返回 `server: cloudflare` 且 200、`/blog/*` 301、`www` 301、`http` 301、`sitemap-index.xml` 200、不存在的路径 404。
+- 没做：买 `.com` 的溢价（现持有者是域名投资人）、为 `.dev` 之外的 TLD 做防御性注册、把已发布文章里的旧 `github.io` 内链批量改新域名（`github.io` 一跳就到根路径，改反而要批量刷 `updatedDate`）。

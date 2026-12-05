@@ -1,7 +1,7 @@
 // Place any global data in this file.
 // You can import this data from anywhere in your site by using the `import` keyword.
 
-export const SITE_TITLE = 'furukawanagisadesi 的博客';
+export const SITE_TITLE = '李真的博客';
 export const SITE_DESCRIPTION = '记录学习、生活与思考的个人博客';
 
 // 全局评论开关。暂时关闭：评论后端（Vercel）在大陆直连不可达，

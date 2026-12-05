@@ -19,7 +19,7 @@ astro dev --background
 
 用 `astro dev stop`、`astro dev status`、`astro dev logs` 管理。
 
-预览地址：`http://localhost:4321/blog/`。
+预览地址：`http://localhost:4321/`。
 
 ## 验证与边界
 

@@ -6,8 +6,7 @@ import { defineConfig, fontProviders } from 'astro/config';
 
 // https://astro.build/config
 export default defineConfig({
-	site: 'https://furukawanagisadesi.github.io',
-	base: '/blog',
+	site: 'https://lizhen.dev',
 	integrations: [mdx(), sitemap()],
 	markdown: {
 		shikiConfig: {

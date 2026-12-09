@@ -2,7 +2,7 @@
 title: 'Fedora 安装后设置教程'
 description: 'Fedora 45 GNOME 的换源与常用设置'
 pubDate: '2026-11-04'
-updatedDate: '2026-11-23'
+updatedDate: '2026-12-09'
 tags: ['Linux', 'VMware']
 ---
 
@@ -185,6 +185,50 @@ proxy = http://your_ip:port
 
    > 历史以明文 JSON 保存在 `~/.cache`，复制过密码、验证码之类的内容建议随手点一下清空。
 
+### 6.1 Tiling Assistant 的常用配置
+
+扩展的 schema 不在系统 GSettings 路径里，读写设置要显式带上 `--schemadir`：
+
+```bash
+S=~/.local/share/gnome-shell/extensions/tiling-assistant@leleat-on-github/schemas
+SC=org.gnome.shell.extensions.tiling-assistant
+gsettings --schemadir $S set $SC enable-tiling-popup false
+gsettings --schemadir $S set $SC window-gap 0
+gsettings --schemadir $S get $SC enable-tiling-popup
+```
+
+| 配置项 | 值 | 作用 |
+| --- | --- | --- |
+| `enable-tiling-popup` | `false` | 关掉半屏后弹出的窗口选择面板（Snap Assist） |
+| `window-gap` | `0` | 平铺时窗口之间不留缝 |
+| `enable-tiling-animations` | `true` | 平铺动画，默认开启 |
+
+默认键位（数字小键盘对应 `Super+KP_*`，`KP_4` / `KP_6` 等价于 `←` / `→`）：
+
+| 按键 | 效果 |
+| --- | --- |
+| `Super+←` / `Super+→` | 左半屏 / 右半屏 |
+| `Super+↑` | 上半屏（mutter 的 semi-maximize） |
+| `Super+↓` | 取消最大化 / 还原窗口 |
+| `Super+KP_7` `KP_9` `KP_1` `KP_3` | 四角四分之一 |
+| `Super+KP_5` | 最大化 |
+
+> **注意**：`Super+↑` 走的是 mutter 的 semi-maximize，视觉上接近最大化但不是同一状态；真正的最大化用 `Super+KP_5`。
+
+### 6.2 数字小键盘按键不生效
+
+按 `Super+KP_3` 本意是平铺到右下角，实际却切换了工作区。原因不是键位冲突，而是 NumLock 没开：
+
+- NumLock 关闭时，小键盘 `3` 发出的是 `KP_Next`（Page Down），GNOME 原生把 `KP_Next` 绑给了 `switch-to-workspace-right`；
+- 开了动态工作区（`dynamic-workspaces=true`，Fedora 默认）后，右侧还没有工作区，于是顺手新建一个再切过去，看上去就像换了张桌面。
+
+打开 NumLock 后 `Super+KP_3` 立刻恢复平铺，其余 `Super+KP_*` 同理。让它开机保持开启：
+
+```bash
+gsettings set org.gnome.desktop.peripherals.keyboard numlock-state 'on'
+gsettings set org.gnome.desktop.peripherals.keyboard remember-numlock-state true
+```
+
 ## 7. 代理设置（可选）
 
 > IP 地址和端口号需自行修改，下文只做演示
@@ -243,3 +287,55 @@ proxy = http://your_ip:port
    NO_PROXY=${no_proxy}
    EOF
    ```
+
+## 8. 命令行效率工具
+
+Fedora 仓库里都有现成包，一次装齐：
+
+```bash
+sudo dnf install fzf zoxide ripgrep fd-find eza bat btop tldr trash-cli atuin
+```
+
+| 命令 | 替代 | 作用 |
+| --- | --- | --- |
+| `fzf` | `Ctrl+R` / `Ctrl+T` / `Alt+C` | 模糊搜索历史命令、文件名，`Ctrl+T` 把选中文件插进命令行 |
+| `zoxide` | `cd` | 按访问频率跳目录，`z 项目名` 直达 |
+| `rg` | `grep` | 递归搜索，自动跳过 `.gitignore` 里的路径 |
+| `fd` | `find` | 参数更短，默认忽略隐藏目录 |
+| `eza` | `ls` | 目录优先、带 git 状态、支持树形 |
+| `bat` | `cat` | 语法高亮的 `cat` |
+| `btop` | `top` | 图形化资源监视 |
+| `tldr` | `man` | 只给常用示例，先跑一次 `tldr --update` 拉词条 |
+| `trash-cli` | `rm` | `trash-put` 丢进回收站，误删可捞回 |
+| `atuin` | `Ctrl+R` | sqlite 存历史，支持同步与全文搜索 |
+
+把下面的块追加到 `~/.bashrc` 末尾，改之前先备份：
+
+```bash
+cp ~/.bashrc ~/.bashrc.bak.$(date +%Y%m%d-%H%M%S)
+```
+
+```bash
+# fzf：bash 补全由 /etc/bash_completion.d/fzf 自动加载，这里只要键位
+[ -f /usr/share/fzf/shell/key-bindings.bash ] && . /usr/share/fzf/shell/key-bindings.bash
+# zoxide：用 z 代替 cd
+command -v zoxide >/dev/null && eval "$(zoxide init bash)"
+# atuin：保留 ↑ 的原行为，全文搜索走 Ctrl+R
+command -v atuin >/dev/null && eval "$(atuin init bash --disable-up-arrow)"
+
+alias ls='eza --group-directories-first'
+alias ll='eza -l --git --group-directories-first'
+alias lt='eza --tree -L2'
+alias grep='rg'
+alias find='fd'
+alias cat='bat --paging=never'
+```
+
+> 每段都用 `command -v` 守卫，某个包没装也不会让整份 `.bashrc` 报错。`fzf` 和 `atuin` 都抢 `Ctrl+R`，这里 atuin 在后、最终生效；`--disable-up-arrow` 保证 `↑` 仍是原生的按前缀搜索。
+
+首次使用补两条初始化（`tldr --update` 要联网，先开第 7 节的代理）：
+
+```bash
+tldr --update
+atuin import bash
+```

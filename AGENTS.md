@@ -9,6 +9,12 @@ Astro 博客，文章是 `src/content/blog/YYYY/MM/` 下的 Markdown，构建后
 - 新文章一律用 `npm run new -- <slug> "<标题>"` 生成骨架；改已发布文章时补 `updatedDate`。
 - 会话内可直接用 `/new-post`（见 `.opencode/commands/new-post.md`）。
 
+## 交接文档回写
+
+- 动过 `src/content/blog/` 下的文章、或改过 `docs/` 里的规范与流程，收尾时必须回写 `HANDOVER.md`，并把开头「最后更新」改成当天日期。
+- 回写只记**现状与运维**：状态表、目录结构、待办、会出事的坑。改了哪些字、为什么这么改、试过哪些失败方案属于过程，留给 `git log` 与 `docs/DECISIONS.md`。
+- 会变的值（文章数、标签数、最新提交）不手抄，需要时看 `dist/` 或 `git log -1`。
+
 ## 本地开发
 
 启动 dev server 用后台模式：

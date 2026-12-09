@@ -1,6 +1,6 @@
 # 博客交接文档
 
-> 最后更新：2026-11-25
+> 最后更新：2026-12-09
 > 本文件只记**现状与运维**，不记历史流水账（变更过程查 `git log`）。
 > 格式规范 [`docs/WRITING.md`](docs/WRITING.md)（唯一来源）｜发布流程 [`docs/PUBLISH.md`](docs/PUBLISH.md)｜设计取舍 [`docs/DECISIONS.md`](docs/DECISIONS.md)
 
@@ -57,6 +57,7 @@ docs/DECISIONS.md                    # 设计取舍
 2. 恢复评论：前提见 `docs/DECISIONS.md` 第 6 节。
 3. Header / Footer 社交链接：暂不做。
 4. 有新的设计取舍就写进 `docs/DECISIONS.md`。
+5. `src/content/blog/2026/11/fedora-setup-guide.md` 已到 7870 字符，贴着 `docs/WRITING.md` 第 8 节「超过 8000 字符考虑拆分」的线，再往里加内容先拆篇并互相链接。
 
 ## 4. 踩坑（会真出事的）
 
@@ -86,6 +87,14 @@ Vercel 的 Deployment Protection 没关时，OPTIONS 预检被重定向到登录
 ### 坑 6：动 Cloudflare 的代理开关前先读 `docs/DECISIONS.md` 第 7 节
 
 `lizhen.dev` 的 apex 记录靠橙云（代理）才能让 Redirect Rule 生效。关掉代理，`/blog/*` 的 301 立刻失效；而 GitHub 签发自定义域名证书又必须先灰云。顺序是「灰云 → 绑域名 → 等证书 → Enforce HTTPS → 翻橙云 → 加规则」，反过来做会同时坏掉证书和旧链接。
+
+### 坑 7：提交时 pre-commit 钩子被静默跳过
+
+`simple-git-hooks` 生成的 `.git/hooks/pre-commit`（`npx lint-staged`，会跑 `markdownlint --fix`）在 NTFS 侧权限是 `644`，git 直接不执行，只在提交输出里留一行 `hint: The '.git/hooks/pre-commit' hook was ignored because it's not set as executable`。`core.filemode false` 是 C 侧必需设置，不会把它改回来。
+
+- 判断：`ls -l .git/hooks/pre-commit` 看到 `-rw-r--r--` 即命中；提交时出现上面那条 hint 也算。
+- 处理：`chmod +x .git/hooks/pre-commit`，ntfs3 上这个权限能保住。每次 `npm install` 的 `prepare` 重建钩子后要再补一次。
+- 钩子只做格式化，不能当门禁：交付前照跑 `npm run verify`。
 
 ## 5. 日常速查
 

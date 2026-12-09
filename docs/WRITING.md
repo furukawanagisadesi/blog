@@ -87,6 +87,7 @@ tags: ['VMware', 'Network']
 | `Browser` | 浏览器相关 | 浏览器行为、扩展、缓存问题 |
 | `Cloudflare` | 边缘网络服务 | Cloudflare 的 DNS、代理、规则、缓存、Workers |
 | `Docker` | 容器部署 | 用 docker / compose 部署服务 |
+| `GNOME` | GNOME 桌面 | GNOME Shell、mutter、扩展及其设置 |
 | `ImmortalWrt` | 软路由固件 | ImmortalWrt / OpenWrt 相关 |
 | `Linux` | Linux 系统 | Debian、Fedora 等发行版通用操作 |
 | `Network` | 网络 | 路由、DNS、代理、端口、穿透 |
